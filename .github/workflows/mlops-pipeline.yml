@@ -53,20 +53,6 @@ jobs:
               echo "Compute $COMPUTE_NAME already exists."
             fi
 
-      - name: Azure -- Start Compute (if not already running)
-        uses: Azure/cli@v2
-        with:
-          azcliversion: 2.84.0
-          inlineScript: |
-            az extension add --name ml -y
-            az configure --defaults group=$GROUP workspace=$WORKSPACE location=$LOCATION
-            STATE=$(az ml compute show --name "$COMPUTE_NAME" --query provisioning_state -o tsv)
-            if [ "$STATE" != "Succeeded" ]; then
-              az ml compute start --name "$COMPUTE_NAME"
-            else
-              echo "Compute $COMPUTE_NAME is already running (state=$STATE)."
-            fi
-
       - name: Azure -- Upload Raw Data Asset (if missing)
         uses: Azure/cli@v2
         with:
@@ -80,29 +66,36 @@ jobs:
               echo "Data asset darrow-online-data:1 already exists."
             fi
 
-      - name: Azure -- Environment Setup
+      - name: Azure -- Environment Setup (if missing)
         uses: Azure/cli@v2
         with:
           azcliversion: 2.84.0
           inlineScript: |
             az extension add --name ml -y
             az configure --defaults group=$GROUP workspace=$WORKSPACE location=$LOCATION
-            for env_file in ./environments/*.yaml; do
-              az ml environment create --file "$env_file"
-            done
+            if ! az ml environment show --name darrow-sklearn-env --version 1 >/dev/null 2>&1; then
+              az ml environment create --file ./environments/darrow-env.yaml
+            else
+              echo "Environment darrow-sklearn-env:1 already exists."
+            fi
 
-      - name: Azure -- Component Setup
+      - name: Azure -- Component Setup (if missing)
         uses: Azure/cli@v2
         with:
           azcliversion: 2.84.0
           inlineScript: |
             az extension add --name ml -y
             az configure --defaults group=$GROUP workspace=$WORKSPACE location=$LOCATION
-            for comp_file in ./components/*/*.yaml; do
-              if [ "$(basename "$comp_file")" != "conda.yaml" ]; then
-                az ml component create --file "$comp_file"
-              fi
-            done
+            if ! az ml component show --name darrow_dataprep --version 2 >/dev/null 2>&1; then
+              az ml component create --file ./components/dataprep/dataprep.yaml
+            else
+              echo "Component darrow_dataprep:2 already exists."
+            fi
+            if ! az ml component show --name darrow_train_softsensor --version 1 >/dev/null 2>&1; then
+              az ml component create --file ./components/train/train.yaml
+            else
+              echo "Component darrow_train_softsensor:1 already exists."
+            fi
 
       - name: Azure -- Pipeline Run
         uses: Azure/cli@v2
@@ -114,21 +107,6 @@ jobs:
             az ml job create --file ./pipelines/darrow-pipeline.yaml \
               --name "darrow-softsensor-${{ github.sha }}-${{ github.run_id }}" \
               --stream
-
-      - name: Cleanup Compute
-        if: always()
-        uses: Azure/cli@v2
-        with:
-          azcliversion: 2.84.0
-          inlineScript: |
-            az extension add --name ml -y
-            az configure --defaults group=$GROUP workspace=$WORKSPACE location=$LOCATION
-            STATE=$(az ml compute show --name "$COMPUTE_NAME" --query provisioning_state -o tsv || echo "Missing")
-            if [ "$STATE" = "Succeeded" ]; then
-              az ml compute stop --name "$COMPUTE_NAME" --no-wait
-            else
-              echo "Compute stop not needed (state=$STATE)."
-            fi
 
   download:
     needs: azure-pipeline

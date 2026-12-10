@@ -15,7 +15,7 @@ inputs:
 jobs:
   dataprep_job:
     type: command
-    component: azureml:darrow_dataprep:1
+    component: azureml:darrow_dataprep:2
     inputs:
       raw_data: ${{parent.inputs.raw_darrow_data}}
 

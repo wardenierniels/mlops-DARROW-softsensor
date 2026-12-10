@@ -1,7 +1,7 @@
 $schema: https://azureedge.net
 name: darrow_dataprep
 display_name: DARROW Sensor Data Preparation
-version: 1
+version: 2
 type: command
 inputs:
   raw_data:
