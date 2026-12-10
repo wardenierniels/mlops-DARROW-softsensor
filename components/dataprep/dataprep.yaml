@@ -1,0 +1,17 @@
+$schema: https://azureedge.net
+name: darrow_dataprep
+display_name: DARROW Sensor Data Preparation
+version: 1
+type: command
+inputs:
+  raw_data:
+    type: uri_file
+outputs:
+  transformed_data:
+    type: uri_folder
+code: .
+environment: azureml:darrow-sklearn-env:1
+command: >-
+  python dataprep.py
+  --raw_data ${{inputs.raw_data}}
+  --transformed_data ${{outputs.transformed_data}}

@@ -1,0 +1,221 @@
+name: DARROW End-to-End MLOps Pipeline
+
+on:
+  workflow_dispatch:
+    inputs:
+      model_version:
+        description: "Model version in Azure ML (e.g. 1 or 2)"
+        required: true
+        type: string
+        default: "1"
+      run_training:
+        description: "Run Azure ML training pipeline before download & deploy?"
+        required: false
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+  id-token: write
+  packages: write
+
+jobs:
+  azure-pipeline:
+    if: ${{ inputs.run_training }}
+    runs-on: ubuntu-24.04
+    environment: mlops-demo
+    env:
+      GROUP: ${{ vars.AZURE_RESOURCE_GROUP }}
+      WORKSPACE: ${{ vars.AZURE_WORKSPACE }}
+      LOCATION: ${{ vars.AZURE_LOCATION }}
+      COMPUTE_NAME: cli-niels-machine
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Azure Login (OIDC)
+        uses: azure/login@v2
+        with:
+          client-id: ${{ vars.AZURE_CLIENT_ID }}
+          tenant-id: ${{ vars.AZURE_TENANT_ID }}
+          subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+
+      - name: Azure -- Create Compute (if missing)
+        uses: Azure/cli@v2
+        with:
+          azcliversion: 2.84.0
+          inlineScript: |
+            az extension add --name ml -y
+            az configure --defaults group=$GROUP workspace=$WORKSPACE location=$LOCATION
+            if ! az ml compute show --name "$COMPUTE_NAME" >/dev/null 2>&1; then
+              az ml compute create --file ./computes/compute.yaml
+            else
+              echo "Compute $COMPUTE_NAME already exists."
+            fi
+
+      - name: Azure -- Start Compute (if not already running)
+        uses: Azure/cli@v2
+        with:
+          azcliversion: 2.84.0
+          inlineScript: |
+            az extension add --name ml -y
+            az configure --defaults group=$GROUP workspace=$WORKSPACE location=$LOCATION
+            STATE=$(az ml compute show --name "$COMPUTE_NAME" --query provisioning_state -o tsv)
+            if [ "$STATE" != "Succeeded" ]; then
+              az ml compute start --name "$COMPUTE_NAME"
+            else
+              echo "Compute $COMPUTE_NAME is already running (state=$STATE)."
+            fi
+
+      - name: Azure -- Upload Raw Data Asset (if missing)
+        uses: Azure/cli@v2
+        with:
+          azcliversion: 2.84.0
+          inlineScript: |
+            az extension add --name ml -y
+            az configure --defaults group=$GROUP workspace=$WORKSPACE location=$LOCATION
+            if ! az ml data show --name darrow-online-data --version 1 >/dev/null 2>&1; then
+              az ml data create --name darrow-online-data --version 1 --type uri_file --path ./data/train_val_test_online_dataset.csv
+            else
+              echo "Data asset darrow-online-data:1 already exists."
+            fi
+
+      - name: Azure -- Environment Setup
+        uses: Azure/cli@v2
+        with:
+          azcliversion: 2.84.0
+          inlineScript: |
+            az extension add --name ml -y
+            az configure --defaults group=$GROUP workspace=$WORKSPACE location=$LOCATION
+            for env_file in ./environments/*.yaml; do
+              az ml environment create --file "$env_file"
+            done
+
+      - name: Azure -- Component Setup
+        uses: Azure/cli@v2
+        with:
+          azcliversion: 2.84.0
+          inlineScript: |
+            az extension add --name ml -y
+            az configure --defaults group=$GROUP workspace=$WORKSPACE location=$LOCATION
+            for comp_file in ./components/*/*.yaml; do
+              if [ "$(basename "$comp_file")" != "conda.yaml" ]; then
+                az ml component create --file "$comp_file"
+              fi
+            done
+
+      - name: Azure -- Pipeline Run
+        uses: Azure/cli@v2
+        with:
+          azcliversion: 2.84.0
+          inlineScript: |
+            az extension add --name ml -y
+            az configure --defaults group=$GROUP workspace=$WORKSPACE location=$LOCATION
+            az ml job create --file ./pipelines/darrow-pipeline.yaml \
+              --name "darrow-softsensor-${{ github.sha }}-${{ github.run_id }}" \
+              --stream
+
+      - name: Cleanup Compute
+        if: always()
+        uses: Azure/cli@v2
+        with:
+          azcliversion: 2.84.0
+          inlineScript: |
+            az extension add --name ml -y
+            az configure --defaults group=$GROUP workspace=$WORKSPACE location=$LOCATION
+            STATE=$(az ml compute show --name "$COMPUTE_NAME" --query provisioning_state -o tsv || echo "Missing")
+            if [ "$STATE" = "Succeeded" ]; then
+              az ml compute stop --name "$COMPUTE_NAME" --no-wait
+            else
+              echo "Compute stop not needed (state=$STATE)."
+            fi
+
+  download:
+    needs: azure-pipeline
+    if: ${{ !failure() && !cancelled() }}
+    runs-on: ubuntu-24.04
+    environment: mlops-demo
+    permissions:
+      contents: read
+      id-token: write
+    env:
+      GROUP: ${{ vars.AZURE_RESOURCE_GROUP }}
+      WORKSPACE: ${{ vars.AZURE_WORKSPACE }}
+      LOCATION: ${{ vars.AZURE_LOCATION }}
+      MODEL_VERSION: ${{ inputs.model_version }}
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Azure Login (OIDC)
+        uses: azure/login@v2
+        with:
+          client-id: ${{ vars.AZURE_CLIENT_ID }}
+          tenant-id: ${{ vars.AZURE_TENANT_ID }}
+          subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+
+      - name: Azure -- Download Model
+        uses: Azure/cli@v2
+        with:
+          azcliversion: 2.84.0
+          inlineScript: |
+            az extension add --name ml -y
+            az configure --defaults group=$GROUP workspace=$WORKSPACE location=$LOCATION
+            az ml model download --name darrow-nh4-softsensor --version "$MODEL_VERSION" --download-path ./inference
+
+      - name: Docker -- Upload API code from Inference
+        uses: actions/upload-artifact@v4
+        with:
+          name: docker-config
+          path: inference
+
+  deploy:
+    needs: download
+    runs-on: self-hosted
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Docker -- Gather Tags
+        id: docker-meta-data
+        uses: docker/metadata-action@v5
+        with:
+          images: |
+            ghcr.io/wardenierniels/mlops-darrow-softsensor-api
+          tags: |
+            type=ref,event=branch
+            type=sha
+
+      - name: Docker -- Login to GHCR
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.repository_owner }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Docker -- Download API Code for Inference
+        uses: actions/download-artifact@v4
+        with:
+          name: docker-config
+          path: inference
+
+      - name: Docker Build and Push
+        id: docker_build
+        uses: docker/build-push-action@v6
+        with:
+          context: ./inference
+          push: true
+          tags: ${{ steps.docker-meta-data.outputs.tags }}
+
+      - name: Deploy to Local Kubernetes Cluster
+        shell: powershell
+        run: |
+          $shortSha = "sha-" + "${{ github.sha }}".Substring(0, 7)
+          kubectl apply -f k8s/darrow-deployment.yaml
+          kubectl set image deployment/darrow-api-deployment darrow-api="ghcr.io/wardenierniels/mlops-darrow-softsensor-api:$shortSha"
+          kubectl rollout restart deployment/darrow-api-deployment
+          kubectl rollout status deployment/darrow-api-deployment --timeout=120s
+          kubectl get pods,svc

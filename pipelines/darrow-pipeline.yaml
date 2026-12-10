@@ -1,0 +1,27 @@
+$schema: https://azureedge.net
+type: pipeline
+
+display_name: DARROW NH4 Soft Sensor Training Pipeline
+experiment_name: darrow-softsensor-experiment
+
+settings:
+  default_compute: azureml:cli-niels-machine
+
+inputs:
+  raw_darrow_data:
+    type: uri_file
+    path: azureml:darrow-online-data:1
+
+jobs:
+  dataprep_job:
+    type: command
+    component: azureml:darrow_dataprep:1
+    inputs:
+      raw_data: ${{parent.inputs.raw_darrow_data}}
+
+  train_job:
+    type: command
+    component: azureml:darrow_train_softsensor:1
+    inputs:
+      transformed_data: ${{parent.jobs.dataprep_job.outputs.transformed_data}}
+      registered_model_name: darrow-nh4-softsensor
