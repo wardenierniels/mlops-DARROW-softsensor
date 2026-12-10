@@ -10,16 +10,23 @@ def main():
     parser.add_argument("--transformed_data", type=str, required=True)
     args = parser.parse_args()
 
-    df = pd.read_csv(args.raw_data)
+    # Lees CSV in (detecteer automatisch komma of puntkomma)
+    df = pd.read_csv(args.raw_data, sep=None, engine="python")
+    df.columns = df.columns.str.strip()
+    print("Gevonden kolommen in ruwe dataset:", list(df.columns))
 
-    # Parse timestamp en maak cyclische tijdskenmerken (dag- en seizoenspatroon)
-    df["DATETIME"] = pd.to_datetime(df["DATETIME"], errors="coerce")
-    df = df.dropna(subset=["DATETIME"]).sort_values("DATETIME")
+    # Zoek de datum/tijd kolom (ongeacht hoofdletters)
+    dt_col = next((c for c in df.columns if "date" in c.lower() or "time" in c.lower()), None)
+    if dt_col is None:
+        raise ValueError(f"Geen datum/tijd kolom gevonden in kolommen: {list(df.columns)}")
 
-    df["hour"] = df["DATETIME"].dt.hour
+    df[dt_col] = pd.to_datetime(df[dt_col], errors="coerce")
+    df = df.dropna(subset=[dt_col]).sort_values(dt_col)
+
+    df["hour"] = df[dt_col].dt.hour
     df["hour_sin"] = np.sin(2 * np.pi * df["hour"] / 24.0)
     df["hour_cos"] = np.cos(2 * np.pi * df["hour"] / 24.0)
-    df["dayofweek"] = df["DATETIME"].dt.dayofweek
+    df["dayofweek"] = df[dt_col].dt.dayofweek
 
     feature_cols = [
         "Q_inf",
@@ -35,7 +42,15 @@ def main():
     ]
     target_col = "NH4"
 
-    # Selecteer kolommen en filter ontbrekende of fysisch onmogelijke sensorwaarden
+    # Controleer of alle vereiste kolommen aanwezig zijn
+    missing = [c for c in feature_cols + [target_col] if c not in df.columns]
+    if missing:
+        raise KeyError(f"Ontbrekende kolommen: {missing}. Beschikbaar: {list(df.columns)}")
+
+    # Zet kolommen expliciet om naar numeriek en filter ongeldige waarden
+    for col in feature_cols + [target_col]:
+        df[col] = pd.to_numeric(df[col], errors="coerce")
+
     clean_df = df[feature_cols + [target_col]].dropna()
     clean_df = clean_df[(clean_df["Q_inf"] > 0) & (clean_df[target_col] >= 0)]
 
