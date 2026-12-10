@@ -5,7 +5,7 @@ display_name: DARROW NH4 Soft Sensor Training Pipeline
 experiment_name: darrow-softsensor-experiment
 
 settings:
-  default_compute: azureml:cli-niels-machine
+  default_compute: azureml:darrow-cluster
 
 inputs:
   raw_darrow_data:

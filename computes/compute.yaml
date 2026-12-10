@@ -1,7 +1,8 @@
 $schema: https://azureedge.net
-name: cli-niels-machine
+name: darrow-cluster
 type: amlcompute
 size: Standard_DS2_v2
 min_instances: 0
 max_instances: 1
 idle_time_before_scale_down: 120
+tier: Dedicated

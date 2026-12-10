@@ -28,7 +28,7 @@ jobs:
       GROUP: ${{ vars.AZURE_RESOURCE_GROUP }}
       WORKSPACE: ${{ vars.AZURE_WORKSPACE }}
       LOCATION: ${{ vars.AZURE_LOCATION }}
-      COMPUTE_NAME: cli-niels-machine
+      COMPUTE_NAME: darrow-cluster
     steps:
       - name: Check out repository
         uses: actions/checkout@v4
