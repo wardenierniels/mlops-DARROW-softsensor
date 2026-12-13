@@ -91,14 +91,12 @@ jobs:
             else
               echo "Component darrow_dataprep:3 already exists."
             fi
-            if ! az ml component show --name darrow_train_softsensor --version 2 >/dev/null 2>&1; then
+            if ! az ml component show --name darrow_train_softsensor --version 3 >/dev/null 2>&1; then
               az ml component create --file ./components/train/train.yaml
             else
-              echo "Component darrow_train_softsensor:2 already exists."
+              echo "Component darrow_train_softsensor:3 already exists."
             fi
  
-      
-
       - name: Azure -- Pipeline Run
         uses: Azure/cli@v2
         with:
