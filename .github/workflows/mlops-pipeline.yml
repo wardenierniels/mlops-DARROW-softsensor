@@ -73,10 +73,10 @@ jobs:
           inlineScript: |
             az extension add --name ml -y
             az configure --defaults group=$GROUP workspace=$WORKSPACE location=$LOCATION
-            if ! az ml environment show --name darrow-sklearn-env --version 1 >/dev/null 2>&1; then
+            if ! az ml environment show --name darrow-sklearn-env --version 2 >/dev/null 2>&1; then
               az ml environment create --file ./environments/darrow-env.yaml
             else
-              echo "Environment darrow-sklearn-env:1 already exists."
+              echo "Environment darrow-sklearn-env:2 already exists."
             fi
 
       - name: Azure -- Component Setup (if missing)
@@ -86,16 +86,18 @@ jobs:
           inlineScript: |
             az extension add --name ml -y
             az configure --defaults group=$GROUP workspace=$WORKSPACE location=$LOCATION
-            if ! az ml component show --name darrow_dataprep --version 2 >/dev/null 2>&1; then
+            if ! az ml component show --name darrow_dataprep --version 3 >/dev/null 2>&1; then
               az ml component create --file ./components/dataprep/dataprep.yaml
             else
-              echo "Component darrow_dataprep:2 already exists."
+              echo "Component darrow_dataprep:3 already exists."
             fi
-            if ! az ml component show --name darrow_train_softsensor --version 1 >/dev/null 2>&1; then
+            if ! az ml component show --name darrow_train_softsensor --version 2 >/dev/null 2>&1; then
               az ml component create --file ./components/train/train.yaml
             else
-              echo "Component darrow_train_softsensor:1 already exists."
+              echo "Component darrow_train_softsensor:2 already exists."
             fi
+ 
+      
 
       - name: Azure -- Pipeline Run
         uses: Azure/cli@v2

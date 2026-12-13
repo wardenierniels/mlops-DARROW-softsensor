@@ -1,7 +1,7 @@
-$schema: https://azureedge.net
+$schema: https://azuremlschemas.azureedge.net/latest/commandComponent.schema.json
 name: darrow_train_softsensor
 display_name: Train DARROW NH4 Soft Sensor
-version: 1
+version: 2
 type: command
 inputs:
   transformed_data:
@@ -13,7 +13,7 @@ outputs:
   model_output:
     type: uri_folder
 code: .
-environment: azureml:darrow-sklearn-env:1
+environment: azureml:darrow-sklearn-env:2
 command: >-
   python train.py
   --transformed_data ${{inputs.transformed_data}}

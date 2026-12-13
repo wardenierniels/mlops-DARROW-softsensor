@@ -1,4 +1,4 @@
-$schema: https://azureedge.net
+$schema: https://azuremlschemas.azureedge.net/latest/pipelineJob.schema.json
 type: pipeline
 
 display_name: DARROW NH4 Soft Sensor Training Pipeline
@@ -15,13 +15,13 @@ inputs:
 jobs:
   dataprep_job:
     type: command
-    component: azureml:darrow_dataprep:2
+    component: azureml:darrow_dataprep:3
     inputs:
       raw_data: ${{parent.inputs.raw_darrow_data}}
 
   train_job:
     type: command
-    component: azureml:darrow_train_softsensor:1
+    component: azureml:darrow_train_softsensor:2
     inputs:
       transformed_data: ${{parent.jobs.dataprep_job.outputs.transformed_data}}
       registered_model_name: darrow-nh4-softsensor
