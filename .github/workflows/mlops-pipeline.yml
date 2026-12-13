@@ -94,7 +94,7 @@ jobs:
             if ! az ml component show --name darrow_train_softsensor --version 6 >/dev/null 2>&1; then
               az ml component create --file ./components/train/train.yaml
             else
-              echo "Component darrow_train_softsensor:4 already exists."
+              echo "Component darrow_train_softsensor:6 already exists."
             fi
 
       - name: Azure -- Pipeline Run & Model Registration
@@ -102,6 +102,7 @@ jobs:
         with:
           azcliversion: 2.84.0
           inlineScript: |
+            set -e
             az extension add --name ml -y
             az configure --defaults group=$GROUP workspace=$WORKSPACE location=$LOCATION
             JOB_NAME="darrow-softsensor-${{ github.sha }}-${{ github.run_id }}"
@@ -109,13 +110,16 @@ jobs:
               --name "$JOB_NAME" \
               --stream
             mkdir -p ./trained_model
-            az ml job download --name "$JOB_NAME" --output-name model_output --download-path ./trained_model || true
+            CHILD_JOB=$(az ml job list \
+              --parent-job-name "$JOB_NAME" \
+              --query "[?contains(display_name, 'Train') || contains(name, 'train')].name" \
+              -o tsv | head -n 1)
+            echo "Child job voor model_output: $CHILD_JOB"
+            az ml job download \
+              --name "$CHILD_JOB" \
+              --output-name model_output \
+              --download-path ./trained_model
             MODEL_FILE=$(find ./trained_model -name "model.joblib" | head -n 1)
-            if [ -z "$MODEL_FILE" ]; then
-              CHILD_JOB=$(az ml job list --parent-job-name "$JOB_NAME" --query "[?display_name=='train_job' || contains(name, 'train')].name |" -o tsv)
-              az ml job download --name "$CHILD_JOB" --output-name model_output --download-path ./trained_model
-              MODEL_FILE=$(find ./trained_model -name "model.joblib" | head -n 1)
-            fi
             MODEL_DIR=$(dirname "$MODEL_FILE")
             echo "Gevonden modelmap: $MODEL_DIR"
             az ml model create \
