@@ -67,12 +67,18 @@ def main():
     print(f"Geselecteerd winnend model: {best_name} (RMSE: {best_rmse:.4f} mg/L)")
 
     os.makedirs(args.model_output, exist_ok=True)
-    joblib.dump(best_model, os.path.join(args.model_output, "model.joblib"))
+    joblib_path = os.path.join(args.model_output, "model.joblib")
+    joblib.dump(best_model, joblib_path)
 
-    mlflow.sklearn.log_model(
-        sk_model=best_model,
-        artifact_path="model",
-        registered_model_name=args.registered_model_name,
+    local_mlflow_dir = os.path.join(args.model_output, "mlflow_model")
+    mlflow.sklearn.save_model(sk_model=best_model, path=local_mlflow_dir)
+    mlflow.log_artifacts(local_mlflow_dir, artifact_path="model")
+    mlflow.log_artifact(joblib_path, artifact_path="model")
+
+    run_id = mlflow.active_run().info.run_id
+    mlflow.register_model(
+        model_uri=f"runs:/{run_id}/model",
+        name=args.registered_model_name,
     )
 
     mlflow.end_run()

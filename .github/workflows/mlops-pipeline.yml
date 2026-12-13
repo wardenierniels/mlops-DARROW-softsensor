@@ -73,10 +73,10 @@ jobs:
           inlineScript: |
             az extension add --name ml -y
             az configure --defaults group=$GROUP workspace=$WORKSPACE location=$LOCATION
-            if ! az ml environment show --name darrow-sklearn-env --version 2 >/dev/null 2>&1; then
+            if ! az ml environment show --name darrow-sklearn-env --version 3 >/dev/null 2>&1; then
               az ml environment create --file ./environments/darrow-env.yaml
             else
-              echo "Environment darrow-sklearn-env:2 already exists."
+              echo "Environment darrow-sklearn-env:3 already exists."
             fi
 
       - name: Azure -- Component Setup (if missing)
