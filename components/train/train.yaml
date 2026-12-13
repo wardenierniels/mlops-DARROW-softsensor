@@ -1,7 +1,7 @@
 $schema: https://azuremlschemas.azureedge.net/latest/commandComponent.schema.json
 name: darrow_train_softsensor
 display_name: Train DARROW NH4 Soft Sensor
-version: 5
+version: 6
 type: command
 inputs:
   transformed_data:

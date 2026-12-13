@@ -67,7 +67,7 @@ def main():
         os.makedirs(args.model_output, exist_ok=True)
         joblib_path = os.path.join(args.model_output, "model.joblib")
         joblib.dump(best_model, joblib_path)
-        mlflow.log_artifact(joblib_path, artifact_path="model")
+        print(f"Model opgeslagen op {joblib_path}")
 
 
 if __name__ == "__main__":
