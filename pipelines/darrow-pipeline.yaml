@@ -21,7 +21,7 @@ jobs:
 
   train_job:
     type: command
-    component: azureml:darrow_train_softsensor:3
+    component: azureml:darrow_train_softsensor:4
     inputs:
       transformed_data: ${{parent.jobs.dataprep_job.outputs.transformed_data}}
       registered_model_name: darrow-nh4-softsensor

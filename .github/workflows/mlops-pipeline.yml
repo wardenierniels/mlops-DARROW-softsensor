@@ -73,10 +73,10 @@ jobs:
           inlineScript: |
             az extension add --name ml -y
             az configure --defaults group=$GROUP workspace=$WORKSPACE location=$LOCATION
-            if ! az ml environment show --name darrow-sklearn-env --version 3 >/dev/null 2>&1; then
+            if ! az ml environment show --name darrow-sklearn-env --version 2 >/dev/null 2>&1; then
               az ml environment create --file ./environments/darrow-env.yaml
             else
-              echo "Environment darrow-sklearn-env:3 already exists."
+              echo "Environment darrow-sklearn-env:2 already exists."
             fi
 
       - name: Azure -- Component Setup (if missing)
@@ -91,22 +91,38 @@ jobs:
             else
               echo "Component darrow_dataprep:3 already exists."
             fi
-            if ! az ml component show --name darrow_train_softsensor --version 3 >/dev/null 2>&1; then
+            if ! az ml component show --name darrow_train_softsensor --version 4 >/dev/null 2>&1; then
               az ml component create --file ./components/train/train.yaml
             else
-              echo "Component darrow_train_softsensor:3 already exists."
+              echo "Component darrow_train_softsensor:4 already exists."
             fi
- 
-      - name: Azure -- Pipeline Run
+
+      - name: Azure -- Pipeline Run & Model Registration
         uses: Azure/cli@v2
         with:
           azcliversion: 2.84.0
           inlineScript: |
             az extension add --name ml -y
             az configure --defaults group=$GROUP workspace=$WORKSPACE location=$LOCATION
+            JOB_NAME="darrow-softsensor-${{ github.sha }}-${{ github.run_id }}"
             az ml job create --file ./pipelines/darrow-pipeline.yaml \
-              --name "darrow-softsensor-${{ github.sha }}-${{ github.run_id }}" \
+              --name "$JOB_NAME" \
               --stream
+            mkdir -p ./trained_model
+            az ml job download --name "$JOB_NAME" --output-name model_output --download-path ./trained_model || true
+            MODEL_FILE=$(find ./trained_model -name "model.joblib" | head -n 1)
+            if [ -z "$MODEL_FILE" ]; then
+              CHILD_JOB=$(az ml job list --parent-job-name "$JOB_NAME" --query "[?display_name=='train_job' || contains(name, 'train')].name |" -o tsv)
+              az ml job download --name "$CHILD_JOB" --output-name model_output --download-path ./trained_model
+              MODEL_FILE=$(find ./trained_model -name "model.joblib" | head -n 1)
+            fi
+            MODEL_DIR=$(dirname "$MODEL_FILE")
+            echo "Gevonden modelmap: $MODEL_DIR"
+            az ml model create \
+              --name darrow-nh4-softsensor \
+              --version "${{ inputs.model_version }}" \
+              --type custom_model \
+              --path "$MODEL_DIR"
 
   download:
     needs: azure-pipeline
