@@ -2,7 +2,6 @@ import argparse
 import os
 import joblib
 import mlflow
-import mlflow.sklearn
 import numpy as np
 import pandas as pd
 from sklearn.ensemble import HistGradientBoostingRegressor, RandomForestRegressor
@@ -68,11 +67,7 @@ def main():
         os.makedirs(args.model_output, exist_ok=True)
         joblib_path = os.path.join(args.model_output, "model.joblib")
         joblib.dump(best_model, joblib_path)
-
-        local_mlflow_dir = os.path.join(args.model_output, "mlflow_model")
-        mlflow.sklearn.save_model(sk_model=best_model, path=local_mlflow_dir)
         mlflow.log_artifact(joblib_path, artifact_path="model")
-        mlflow.log_artifacts(local_mlflow_dir, artifact_path="model")
 
 
 if __name__ == "__main__":
