@@ -111,8 +111,7 @@ jobs:
               --stream
             mkdir -p ./trained_model
             CHILD_JOB=$(az ml job list \
-              --parent-job-name "$JOB_NAME" \
-              --query "[?contains(display_name, 'Train') || contains(name, 'train')].name" \
+              --query "[?experiment_name=='darrow-softsensor-experiment' && display_name=='train_job' && status=='Completed'].name" \
               -o tsv | head -n 1)
             echo "Child job voor model_output: $CHILD_JOB"
             az ml job download \
