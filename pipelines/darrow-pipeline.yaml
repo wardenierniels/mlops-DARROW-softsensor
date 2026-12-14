@@ -12,6 +12,10 @@ inputs:
     type: uri_file
     path: azureml:darrow-online-data:1
 
+outputs:
+  trained_model_output:
+    type: uri_folder
+
 jobs:
   dataprep_job:
     type: command
@@ -25,3 +29,5 @@ jobs:
     inputs:
       transformed_data: ${{parent.jobs.dataprep_job.outputs.transformed_data}}
       registered_model_name: darrow-nh4-softsensor
+    outputs:
+      model_output: ${{parent.outputs.trained_model_output}}
