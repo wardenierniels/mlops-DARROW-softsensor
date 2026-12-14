@@ -164,6 +164,7 @@ jobs:
 
   deploy:
     needs: download
+    if: ${{ !failure() && !cancelled() }}
     runs-on: self-hosted
     permissions:
       contents: read
