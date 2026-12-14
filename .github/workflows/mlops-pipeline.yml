@@ -114,9 +114,15 @@ jobs:
               --name "$JOB_NAME" \
               --all \
               --download-path ./trained_model
-            MODEL_FILE=$(find ./trained_model -name "model.joblib" | head -n 1)
+            TRAIN_RUN_ID=$(grep "Completing processing run id" ./trained_model/artifacts/logs/azureml/executionlogs.txt | tail -n 1 | awk '{print $NF}' | tr -d '.')
+            echo "Gevonden train_job run ID: $TRAIN_RUN_ID"
+            az ml job download \
+              --name "$TRAIN_RUN_ID" \
+              --output-name model_output \
+              --download-path ./trained_model/model_files
+            MODEL_FILE=$(find ./trained_model/model_files -name "model.joblib" | head -n 1)
             if [ -z "$MODEL_FILE" ] || [ ! -f "$MODEL_FILE" ]; then
-              echo "FOUT: model.joblib niet gevonden in ./trained_model!"
+              echo "FOUT: model.joblib niet gevonden in ./trained_model/model_files!"
               find ./trained_model
               exit 1
             fi
