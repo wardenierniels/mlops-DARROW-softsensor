@@ -114,7 +114,7 @@ jobs:
               --name "$JOB_NAME" \
               --all \
               --download-path ./trained_model
-            TRAIN_RUN_ID=$(grep "Completing processing run id" ./trained_model/artifacts/logs/azureml/executionlogs.txt | tail -n 1 | awk '{print $NF}' | tr -d '.')
+            TRAIN_RUN_ID=$(grep "Completing processing run id" ./trained_model/artifacts/logs/azureml/executionlogs.txt | tail -n 1 | grep -oE '[0-9a-f-]{36}')
             echo "Gevonden train_job run ID: $TRAIN_RUN_ID"
             az ml job download \
               --name "$TRAIN_RUN_ID" \
